@@ -8,11 +8,8 @@ using LibUsbDotNet;
 using LibUsbDotNet.Main;
 using Serilog;
 using SkiaSharp;
-using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace InfoPanel.Services
 {
@@ -176,7 +173,7 @@ namespace InfoPanel.Services
                 using UsbEndpointWriter writer = usbDevice.OpenEndpointWriter(WriteEndpointID.Ep02);
                 writer.Write(resetTag.ToBuffer(), 2000, out int _);
 
-                await Task.Delay(1000, token);
+                await Task.Delay(2000, token);
 
                 var brightness = _device.Brightness;
 
@@ -185,6 +182,10 @@ namespace InfoPanel.Services
                 writer.Write(brightnessTag.ToBuffer(), 2000, out int _);
 
                 using UsbEndpointWriter dataWriter = usbDevice.OpenEndpointWriter(WriteEndpointID.Ep01);
+                /* Hammer the startTag in twice, to ensure the panel is ready to receive data.
+                 Some panels may not respond to the first message if they are still initializing.*/
+                dataWriter.Write(startTag.ToBuffer(), 2000, out int _);
+                await Task.Delay(500, token);
                 dataWriter.Write(startTag.ToBuffer(), 2000, out int _);
 
                 // Protocol message sent
@@ -287,7 +288,6 @@ namespace InfoPanel.Services
                                         {
                                             throw new Exception($"Error writing to device: {result}");
                                         }
-
                                         fpsCounter.Update(stopwatch2.ElapsedMilliseconds);
                                         _device.UpdateRuntimeProperties(frameRate: fpsCounter.FramesPerSecond, frameTime: fpsCounter.FrameTime);
                                     }
