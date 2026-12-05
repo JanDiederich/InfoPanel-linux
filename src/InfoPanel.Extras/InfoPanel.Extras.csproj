@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+	  <ProjectReference Include="..\InfoPanel.Plugins.Graphics\InfoPanel.Plugins.Graphics.csproj" />
 	  <ProjectReference Include="..\InfoPanel.Plugins\InfoPanel.Plugins.csproj">
 		  <Private>false</Private>
 		  <ExcludeAssets>runtime</ExcludeAssets>
