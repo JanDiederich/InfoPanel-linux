@@ -860,7 +860,8 @@ namespace InfoPanel.Drawing
                             i != 0 && tableSensorDisplayItem.RightAlign, tableSensorDisplayItem.CenterAlign, 
                             tableSensorDisplayItem.Bold, tableSensorDisplayItem.Italic, 
                             tableSensorDisplayItem.Underline, tableSensorDisplayItem.Strikeout, 
-                            tableSensorDisplayItem.Wrap, tableSensorDisplayItem.Ellipsis, length, 0, glowRadius, glowColor, glowBlendMode);
+                            tableSensorDisplayItem.Wrap, tableSensorDisplayItem.Ellipsis, length, 0, glowRadius, glowColor, glowBlendMode,
+                            xorTextBackground: tableSensorDisplayItem.XorTextBackground);
                     }
 
                     // Draw rows
@@ -875,7 +876,8 @@ namespace InfoPanel.Drawing
                                 i != 0 && tableSensorDisplayItem.RightAlign, tableSensorDisplayItem.CenterAlign, 
                                 tableSensorDisplayItem.Bold, tableSensorDisplayItem.Italic, 
                                 tableSensorDisplayItem.Underline, tableSensorDisplayItem.Strikeout, 
-                                tableSensorDisplayItem.Wrap, tableSensorDisplayItem.Ellipsis, length, 0, glowRadius, glowColor, glowBlendMode);
+                                tableSensorDisplayItem.Wrap, tableSensorDisplayItem.Ellipsis, length, 0,
+                                glowRadius, glowColor, glowBlendMode, xorTextBackground: tableSensorDisplayItem.XorTextBackground);
                         }
                     }
 
@@ -931,12 +933,14 @@ namespace InfoPanel.Drawing
             g.DrawString(text, textDisplayItem.Font, textDisplayItem.FontStyle, fontSize, color, 
                 x - offset, y, false, false, // Disable alignment for marquee
                 textDisplayItem.Bold, textDisplayItem.Italic, textDisplayItem.Underline, 
-                textDisplayItem.Strikeout, false, false, 0, 0, glowRadius, glowColor, glowBlendMode);
+                textDisplayItem.Strikeout, false, false, 0, 0, glowRadius, glowColor, glowBlendMode,
+                xorTextBackground: textDisplayItem.XorTextBackground);
 
             g.DrawString(text, textDisplayItem.Font, textDisplayItem.FontStyle, fontSize, color, 
                 x - offset + (int)textWidth + padding, y, false, false, // Disable alignment for marquee
                 textDisplayItem.Bold, textDisplayItem.Italic, textDisplayItem.Underline, 
-                textDisplayItem.Strikeout, false, false, 0, 0, glowRadius, glowColor, glowBlendMode);
+                textDisplayItem.Strikeout, false, false, 0, 0, glowRadius, glowColor, glowBlendMode,
+                xorTextBackground: textDisplayItem.XorTextBackground);
 
             g.Canvas.Restore();
         }
@@ -955,7 +959,9 @@ namespace InfoPanel.Drawing
             g.DrawString(text, textDisplayItem.Font, textDisplayItem.FontStyle, fontSize, color,
                 x, y, textDisplayItem.RightAlign, textDisplayItem.CenterAlign,
                 textDisplayItem.Bold, textDisplayItem.Italic, textDisplayItem.Underline,
-                textDisplayItem.Strikeout, textDisplayItem.Wrap, textDisplayItem.Ellipsis, drawWidth, drawHeight, glowRadius, glowColor, glowBlendMode, textDisplayItem.Rotation);
+                textDisplayItem.Strikeout, textDisplayItem.Wrap, textDisplayItem.Ellipsis, drawWidth, drawHeight, 
+                glowRadius, glowColor, glowBlendMode, textDisplayItem.Rotation,
+                xorTextBackground: textDisplayItem.XorTextBackground);
         }
 
     }

@@ -476,6 +476,14 @@ namespace InfoPanel.Designer
                 Rebuild();
             }));
             _root.Children.Add(glowRow);
+            
+            var xorRow = new WrapPanel();
+            glowRow.Children.Add(Check("Invert", text.XorTextBackground, v =>
+            {
+                Commit(session, text, nameof(text.XorTextBackground), x => text.XorTextBackground = x, text.XorTextBackground, v);
+                Rebuild();
+            }));
+            _root.Children.Add(xorRow);
 
             if (text.GlowEnabled)
             {
