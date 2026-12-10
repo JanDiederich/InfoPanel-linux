@@ -70,7 +70,17 @@ namespace InfoPanel.Utils
                     return;   // the user's own limit
                 }
 
-                if (Environment.GetEnvironmentVariable(ReexecVariable) != "0")
+                // An attached IDE/debugger starts us with a diagnostic port in "connect,suspend"
+                // mode: the runtime stops before Main and waits for a ResumeStartup command.
+                // Execving in place registers the runtime a SECOND time under the same PID, and
+                // the IDE's session for that registration fails ("start session Success: 0"), so
+                // nothing resumes it afterward: the process hangs before Main with no log
+                // output and no window. mallopt cannot take back the arenas the runtime already
+                // created, but it keeps such a launch running and debuggable.
+                if (
+                    // string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DOTNET_DiagnosticPorts"))
+                    // && (
+                        Environment.GetEnvironmentVariable(ReexecVariable) != "0")
                 {
                     Reexec(tunables);
                 }
