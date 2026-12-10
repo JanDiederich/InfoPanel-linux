@@ -2,104 +2,29 @@
 using SkiaSharp;
 using System.Globalization;
 using InfoPanel.Plugins.Graphics;
-
+using Serilog;
 
 namespace InfoPanel.Extras
 {
-     internal sealed class ClockPaint
-    {
-        /* None of these fields are used before UpdatePaint is called,
-        so we can use the null-forgiving operator to avoid nullable warnings. */
-        internal SKPaint _faceStroke = null!;
-        internal SKPaint _minorTickPaint = null!;
-        internal SKPaint _majorTickPaint = null!;
-
-        internal static readonly SKPaint _numberPaint = new()
-        {
-            Color = new SKColor(250, 250, 250, 255),
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill
-        };
-
-        internal SKPaint _hourHandPaint = null!;
-        internal SKPaint _minuteHandPaint = null!;
-        internal SKPaint _secondHandPaint = null!;
-
-        internal static readonly SKPaint _centerDotPaint = new()
-        {
-            Color = new SKColor(255, 87, 87, 255),
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill
-        };
-        
-        internal SKFont _numberFont = null!;
-        
-        internal void UpdatePaint(float radius, float lineThickness)
-        {
-            _faceStroke = new SKPaint
-            {
-                Color = new SKColor(240, 240, 240, 255),
-                IsAntialias = true,
-                Style = SKPaintStyle.Stroke,
-                StrokeWidth = radius * 0.045f * lineThickness
-            };
-
-            _majorTickPaint = new SKPaint
-            {
-                Color = new SKColor(240, 240, 240, 255),
-                IsAntialias = true,
-                Style = SKPaintStyle.Stroke,
-                StrokeCap = SKStrokeCap.Round,
-                StrokeWidth = radius * 0.035f * lineThickness
-            };
-            _minorTickPaint = new SKPaint
-            {
-                Color = new SKColor(210, 210, 210, 220),
-                IsAntialias = true,
-                Style = SKPaintStyle.Stroke,
-                StrokeCap = SKStrokeCap.Round,
-                StrokeWidth = radius * 0.015f * lineThickness
-            };
-
-            _numberFont = new SKFont(SKTypeface.Default, radius * 0.18f);
-            _hourHandPaint = new SKPaint
-            {
-                Color = new SKColor(245, 245, 245, 255),
-                IsAntialias = true,
-                Style = SKPaintStyle.Stroke,
-                StrokeCap = SKStrokeCap.Round,
-                StrokeWidth = radius * 0.06f * lineThickness
-            };
-            _minuteHandPaint = new SKPaint
-            {
-                Color = new SKColor(235, 235, 235, 255),
-                IsAntialias = true,
-                Style = SKPaintStyle.Stroke,
-                StrokeCap = SKStrokeCap.Round,
-                StrokeWidth = radius * 0.04f * lineThickness
-            };
-            _secondHandPaint = new SKPaint
-            {
-                Color = new SKColor(255, 87, 87, 255),
-                IsAntialias = true,
-                Style = SKPaintStyle.Stroke,
-                StrokeCap = SKStrokeCap.Round,
-                StrokeWidth = radius * 0.02f * lineThickness
-            };
-        }
-    }
-    
     public class ClockPlugin() : BasePlugin("clock-plugin", "Clock",
             "Returns clock sensors and an analog clock image for custom styling with gauges and image overlays."),
         IPluginImageProvider,
         IPluginConfigurable
     {
+        private static readonly ILogger Logger = Log.ForContext<ClockPlugin>();
         private const double LineThicknessMin = 0.2;
         private const double LineThicknessMax = 3.0;
 
         private const string LineThicknessKey = "LineThickness";
         
+        private const string MajorForegroundColorKey = "MajorForegroundColor";
+        private const string MinorForegroundColorKey = "MinorForegroundColor";
+        private const string HourHandColorKey = "HourHandColor";
+        private const string MinuteHandColorKey = "MinuteHandColor";
+        private const string SecondHandColorKey = "SecondHandColor";
+
         private readonly ClockPaint _clockPaint = new();
+        private readonly AnalogClockColors _analogClockColors = new();
         
         private readonly PluginSensor _daySensor = new("Day", 0, "");
         private readonly PluginSensor _monthSensor = new("Month", 0, "");
@@ -139,6 +64,46 @@ namespace InfoPanel.Extras
                 MinValue = LineThicknessMin,
                 MaxValue = LineThicknessMax,
                 Step = 0.1
+            },
+            new()
+            {
+                Key = MajorForegroundColorKey,
+                DisplayName = "Major Foreground Color",
+                Description = "Color of the analog clock ring and major tick marks.",
+                Type = PluginConfigType.String,
+                Value = _analogClockColors.MajorForeground
+            },
+            new()
+            {
+                Key = MinorForegroundColorKey,
+                DisplayName = "Minor Foreground Color",
+                Description = "Color of the analog clock minor tick marks.",
+                Type = PluginConfigType.String,
+                Value = _analogClockColors.MinorForeground
+            },
+            new()
+            {
+                Key = HourHandColorKey,
+                DisplayName = "Hour Hand Color",
+                Description = "Color of the analog clock hour hand.",
+                Type = PluginConfigType.String,
+                Value = _analogClockColors.HourHand
+            },
+            new()
+            {
+                Key = MinuteHandColorKey,
+                DisplayName = "Minute Hand Color",
+                Description = "Color of the analog clock minute hand.",
+                Type = PluginConfigType.String,
+                Value = _analogClockColors.MinuteHand
+            },
+            new()
+            {
+                Key = SecondHandColorKey,
+                DisplayName = "Second Hand Color",
+                Description = "Color of the analog clock second hand.",
+                Type = PluginConfigType.String,
+                Value = _analogClockColors.SecondHand
             }
         ];
 
@@ -161,6 +126,38 @@ namespace InfoPanel.Extras
                     };
                     _lineThickness = Math.Clamp(parsed, LineThicknessMin, LineThicknessMax);
                 }
+                    break;
+                default:
+                    ApplyAnalogClockColor(key, value);
+                    break;
+            }
+        }
+        
+        private void ApplyAnalogClockColor(string key, object? value)
+        {
+            var color = value?.ToString();
+            if (!SKColor.TryParse(color, out _))
+            {
+                Logger.Warning("Clock config '{ConfigKey}' has invalid color value '{RawValue}'.", key, value);
+                return;
+            }
+
+            switch (key)
+            {
+                case MajorForegroundColorKey:
+                    _analogClockColors.MajorForeground = color!;
+                    break;
+                case MinorForegroundColorKey:
+                    _analogClockColors.MinorForeground = color!;
+                    break;
+                case HourHandColorKey:
+                    _analogClockColors.HourHand = color!;
+                    break;
+                case MinuteHandColorKey:
+                    _analogClockColors.MinuteHand = color!;
+                    break;
+                case SecondHandColorKey:
+                    _analogClockColors.SecondHand = color!;
                     break;
             }
         }
@@ -236,7 +233,7 @@ namespace InfoPanel.Extras
             var cy = height / 2f;
             var radius = MathF.Min(width, height) * 0.46f;
 
-            _clockPaint.UpdatePaint(radius, (float)_lineThickness);
+            _clockPaint.UpdatePaint(radius, (float)_lineThickness, _analogClockColors);
 
             canvas.DrawCircle(cx, cy, radius, _clockPaint._faceStroke);
 
@@ -251,7 +248,7 @@ namespace InfoPanel.Extras
             DrawHand(canvas, cx, cy, radius * 0.75f, (minute * 6f) - 90f, _clockPaint._minuteHandPaint);
             DrawHand(canvas, cx, cy, radius * 0.82f, (second * 6f) - 90f, _clockPaint._secondHandPaint);
 
-            canvas.DrawCircle(cx, cy, radius * 0.045f, ClockPaint._centerDotPaint);
+            canvas.DrawCircle(cx, cy, radius * 0.045f, _clockPaint._centerDotPaint);
             writer.Invalidate();
         }
 
@@ -286,7 +283,7 @@ namespace InfoPanel.Extras
                 var ty = cy + MathF.Sin(angleRadians) * textRadius - textCenterOffsetY;
 
                 canvas.DrawText(hourMark.ToString(), tx, ty, SKTextAlign.Center, _clockPaint._numberFont,
-                    ClockPaint._numberPaint);
+                    _clockPaint._numberPaint);
             }
         }
         

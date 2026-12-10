@@ -8,6 +8,7 @@ using System;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
+using Serilog.Events;
 
 namespace InfoPanel.BeadaPanel
 {
@@ -23,9 +24,7 @@ namespace InfoPanel.BeadaPanel
 
             try
             {
-                return await Task.Run(() => {
-                    return GetPanelInfo(usbRegistry);
-                });
+                return await Task.Run(() => GetPanelInfo(usbRegistry));
             }
             catch (Exception ex)
             {
@@ -84,7 +83,10 @@ namespace InfoPanel.BeadaPanel
             };
 
             using var writer = usbDevice.OpenEndpointWriter(WriteEndpointID.Ep02);
-            var writeResult = writer.Write(infoMessage.ToBuffer(), 1000, out int _);
+            var infoBuffer = infoMessage.ToBuffer();
+            Logger.Debug("StatusLink Traffic: -> 0x{Endpoint:x2} {Bytes} bytes {Hex} on {DevicePath}",
+                (byte)WriteEndpointID.Ep02, infoBuffer.Length, Hex(infoBuffer, infoBuffer.Length), devicePath);
+            var writeResult = writer.Write(infoBuffer, 1000, out int _);
 
             if (writeResult != ErrorCode.None)
             {
@@ -141,10 +143,35 @@ namespace InfoPanel.BeadaPanel
             result = reader.Read(buffer, timeoutMs, out int bytesRead);
             if (result != ErrorCode.None || bytesRead == 0)
             {
+                Logger.Information("StatusLink Traffic: <- 0x{Endpoint:x2} {Result} after {Bytes} bytes (timeout {TimeoutMs}ms)",
+                    reader.EpNum, result, bytesRead, timeoutMs);
                 return null;
             }
+
+            if (Logger.IsEnabled(LogEventLevel.Debug))
+            {
+                Logger.Debug("StatusLink Traffic: <- 0x{Endpoint:x2} {Bytes} bytes {Hex}",
+                    reader.EpNum, bytesRead, Hex(buffer, bytesRead));
+            }
+
             // The parser expects at least the 100-byte GET_PANEL_INFO reply; keep the zero padding.
             return buffer[..Math.Max(bytesRead, 100)];
+        }
+
+        /// <summary>
+        /// Compact hex dump of the first bytes of a packet, for tracing panel traffic. Truncated so the
+        /// rolling log stays readable: a 512-byte read every few seconds would otherwise dominate it.
+        /// </summary>
+        private static string Hex(byte[] buffer, int bytesRead, int maxBytes = 32)
+        {
+            var len = Math.Min(Math.Min(bytesRead, buffer.Length), maxBytes);
+            if (len <= 0)
+            {
+                return "(empty)";
+            }
+
+            var hex = BitConverter.ToString(buffer, 0, len).Replace('-', ' ');
+            return bytesRead > len ? $"{hex} … ({bytesRead} bytes)" : hex;
         }
 
         private static bool IsStatusLink(byte[] packet) =>
@@ -179,7 +206,8 @@ namespace InfoPanel.BeadaPanel
                 AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(2)
             });
 
-            Log.Information("StatusLink Query: Successfully parsed panel info for serial {SerialNumber}", panelInfo.SerialNumber);
+            Log.Information("StatusLink Query: Successfully parsed panel info for serial {SerialNumber}",
+                panelInfo.SerialNumber);
             return panelInfo;
         }
     }

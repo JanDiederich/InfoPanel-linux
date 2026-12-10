@@ -77,7 +77,11 @@ namespace InfoPanel.Services
 
                     if (panelInfo == null)
                     {
-                        continue; // Skip this device if we can't get info
+                        // Skip this device if we can't get info
+                        Logger.Warning(
+                            "BeadaPanelDevice {Device}: Skipping device {DevicePath} due to missing panel info",
+                            _device, deviceReg.DevicePath);
+                        continue;
                     }
 
                     var deviceId = deviceReg.DeviceProperties.TryGetValue("DeviceID", out var devIdObj) && devIdObj is string devIdStr
@@ -87,14 +91,22 @@ namespace InfoPanel.Services
 
                     if (string.IsNullOrEmpty(deviceId) || string.IsNullOrEmpty(deviceLocation))
                     {
-                        continue; // Skip if we can't get ID or location
+                        // Skip if we can't get ID or location
+                        Logger.Warning(
+                            "BeadaPanelDevice {Device}: Skipping device {DevicePath} due to missing ID and / or location",
+                            _device, deviceReg.DevicePath);
+                        continue;
                     }
 
                     if (_device.IsMatching(deviceId, deviceLocation, panelInfo))
                     {
-                        Logger.Information("BeadaPanelDevice {Device}: Found matching device {DevicePath}", _device, deviceReg.DevicePath);
+                        Logger.Information("BeadaPanelDevice {Device}: Found matching device {DevicePath}", _device,
+                            deviceReg.DevicePath);
                         return deviceReg;
                     }
+                    Logger.Information(
+                        "BeadaPanelDevice {Device}: Found device {DevicePath} but it does not match the expected ID and location",
+                        _device, deviceReg.DevicePath);
                 }
             }
 
